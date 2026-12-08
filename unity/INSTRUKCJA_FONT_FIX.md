@@ -1,6 +1,6 @@
 # INSTRUKCJA: naprawa polskich znaków w fontach TMP (gry Unity)
 
-Narzędzia z tego folderu naprawiają fonty TextMeshPro (atlasy SDF) oraz zwykłe
+Część Unity aplikacji **OgonekFix** (`tools/ogonekfix/`). Narzędzia z tego folderu naprawiają fonty TextMeshPro (atlasy SDF) oraz zwykłe
 assety `Font` (stare `UI Text` / `GUIStyle`), w których brakuje polskich znaków
 (ąćęłńóśźż). Działają na grach Unity (Mono i IL2CPP), na plikach `.assets`
 i bundlach.
@@ -51,7 +51,7 @@ polskie znaki, narzędzie bierze z niego **prawdziwe glify** (dopasowane rozmiar
 
 Kolejność szukania, gdy w grze nie ma pasującego TTF:
 
-1. **`moje_fonty/`** - folder obok `fix_game_fonts.py` (`tools/font_fixer/moje_fonty/`; inny wskażesz
+1. **`moje_fonty/`** - folder obok `fix_game_fonts.py` (`tools/ogonekfix/moje_fonty/`; inny wskażesz
    kluczem `my_fonts_dir` w `config.json`). Wrzuć tu własne pliki `.ttf` `.otf` `.ttc` `.otc`.
    Font pasuje, gdy jego nazwa (pełna, PostScript, rodzina + styl) **albo nazwa pliku** równa się
    nazwie fontu gry bez dopisków SDF/Atlas/Fallback - np. `Inter.ttf` pasuje do assetu `Inter SDF`.
@@ -83,7 +83,7 @@ fonty dynamiczne naprawiane są w swoim TTF.
 2. Wybierz tryb **[2] PATCH**.
 2a. Skrypt zapyta o **zakres dorabiania brakujących liter z własnych glifów
    fontu** (dotyczy wszystkich fontów w tej sesji):
-   - **[1] WSZYSTKIE** (domyślne, tak jak `font_fixer/fix_polish_fonts.py`
+   - **[1] WSZYSTKIE** (domyślne, tak jak `ogonekfix/fix_polish_fonts.py`
      z pełnym zestawem) — kreska i kropka są wycinane z glifów fontu
      (różnica `ó`−`o`, górka z `i`), a **ogonek (ą ę) i przekreślenie (ł)
      dorysowywane geometrycznie**; font FALLBACK jest potrzebny tylko na to,
@@ -126,7 +126,7 @@ fonty dynamiczne naprawiane są w swoim TTF.
 8. Dla fontów **dynamicznych** naprawa idzie w kontury źródłowego TTF i menu
    jest inne:
    - **[1]** dorób brakujące litery w samym foncie — techniką z
-     `font_fixer/fix_polish_fonts.py`, w zakresie wybranym w kroku 2a
+     `ogonekfix/fix_polish_fonts.py`, w zakresie wybranym w kroku 2a
      (domyślnie WSZYSTKIE: kreska i kropka wycięte z glifów fontu — a gdy nie ma
      z czego, dorysowane; ogonek i przekreślenie zawsze dorysowane). To, czego
      nie udało się złożyć (brak litery bazowej), możesz jeszcze wkleić
@@ -284,11 +284,11 @@ pyinstaller --onefile --console --name patch_fixed_fonts ^
   z wyjaśnieniem; po ręcznym wybraniu można wskazać TTF/OTF do podmiany.
 - **`advanceWidthMax`, np. `Value 902.0 does not fit in format H`**: metryki
   dodawanych glifów są teraz zaokrąglane do liczb całkowitych przed zapisem
-  przez wspólny `tools/font_fixer/fix_polish_fonts.py`.
+  przez wspólny `tools/ogonekfix/fix_polish_fonts.py`.
 - **Prostokąt zamiast `ó/Ó` mimo obecności w cmap**: wykrywamy także glify
   identyczne z `.notdef` (Electronic Highway Sign), żeby dorobić prawdziwe litery.
 - **Ogonek `Ą` zaczepiony za wysoko**: zaczep mierzymy na prawym odcinku tuszu
-  przy spodzie litery, wykorzystując regułę z `tools/font_fixer/ttf_polish_glyphs.py`.
+  przy spodzie litery, wykorzystując regułę z `tools/ogonekfix/ttf_polish_glyphs.py`.
   Limit 80% szerokości nie może wypchnąć zaczepu poza prawą nóżkę `A`.
   Wspólna funkcja `ogonek_anchor_x` obsługuje zarówno kontury TTF, jak i atlas TMP.
 - **Gry bez TextMeshPro** (stare `UI Text` / `GUIStyle`) renderują wprost
@@ -302,7 +302,7 @@ pyinstaller --onefile --console --name patch_fixed_fonts ^
   TMP-ów; źródła fontów dynamicznych są z tej listy odsiewane, bo poszły już
   razem ze swoim TMP-em.
 - **Dorabianie liter z własnych glifów** (krok 2a) działa w dwóch przestrzeniach,
-  ale z tymi samymi proporcjami co `font_fixer/fix_polish_fonts.py`: w plikach
+  ale z tymi samymi proporcjami co `ogonekfix/fix_polish_fonts.py`: w plikach
   TTF (fonty dynamiczne, font fallback) na konturach, a w atlasach statycznych
   wprost na pikselach — kreska i kropka są wycinane z gotowych glifów (różnica
   `ó`−`o`, górka z `i`, albo samodzielne `´ ˙ ˛`), a ogonek i przekreślenie
@@ -336,7 +336,7 @@ pyinstaller --onefile --console --name patch_fixed_fonts ^
   wypełnia glif regułą **even-odd**, a litera i dorobiony znak to dwa nachodzące
   na siebie kontury (belka musi przeciąć laskę, ogonek wejść w spód litery, żeby
   się skleiły). Przy regule nonzero taki glif wygląda dobrze, przy even-odd
-  część wspólna wypada jako dziura. Dlatego `font_fixer` scala oba kontury
+  część wspólna wypada jako dziura. Dlatego OgonekFix scala oba kontury
   w jeden zarys (`union_ops`, biblioteka **skia-pathops**) — wynik jest
   identyczny w obu regułach. Bez `skia-pathops` skrypt wypisuje ostrzeżenie
   i zostawia stare, nachodzące kontury: `pip install skia-pathops`.
@@ -383,6 +383,19 @@ pyinstaller --onefile --console --name patch_fixed_fonts ^
   `.resS` (`env.register_cab`), inaczej osadzanie rzuca `FileNotFoundError`
   (wzorzec: `ghost_town_lib._NodeRangeReader`, czyta tylko potrzebny zakres).
   Diagnostyka zgłasza to jako „czytelny, ale piksele w .resS”.
+- **Polska litera widoczna w jednym napisie, a w innym nie (tym samym fontem).**
+  Ghost Town, Quest, po włączeniu wielu atlasów: wypieczone atlasy dynamicznych
+  TMP były zapełnione w 92–95 %, więc część polskich liter trafiała do
+  DRUGIEGO atlasu. Takie glify rysuje osobny submesh z innym materiałem
+  i w części tekstów po prostu znikały („tobą” bez `ą`, gdzie indziej `ą` było).
+  Dlatego `enable_dynamic_atlas_updates()` woła `grow_dynamic_atlas()`:
+  gdy w pierwszym atlasie nie zmieści się `ATLAS_ROOM_GLYPHS` (32) liter
+  wielkości typowej litery fontu, atlas rośnie ×2 (na przemian szerokość
+  i wysokość, max 4096), wypieczone glify zostają w lewym dolnym rogu, nowa
+  przestrzeń idzie do `m_FreeGlyphRects`, a materiały z tym atlasem w
+  `_MainTex` dostają nowe `_TextureWidth/_TextureHeight`. Wymaga atlasu
+  Alpha8 bez mipmap z osadzonymi pikselami (dlatego najpierw osadzanie).
+  Wiele atlasów zostaje włączone tylko jako zapas.
 - **Poprawiony TTF, ale stary kształt liter w grze:** dynamiczny TMP może mieć
   atlas wypieczony w buildzie (Fall of Porcupine: Lets Play, 99/82 zapisane znaki).
   Podmiana `m_FontData` zmienia tylko znaki generowane później. Do metadanych
@@ -418,7 +431,7 @@ Naprawa we wspólnych narzędziach:
   jej wysokość względem korpusu, który rzeczywiście był pod nią;
 - kropka z `i/j` musi być oddzielona od laski; gdy jej nie ma, jest
   dorysowywana ze wspólnych proporcji kroju;
-- `tools/font_fixer/fix_polish_fonts.py` stosuje analogiczną kontrolę
+- `tools/ogonekfix/fix_polish_fonts.py` stosuje analogiczną kontrolę
   oddzielnych pasm konturów dla TTF;
 - odrzucane są odpryski o wysokości poniżej 2% em; w atlasie próg wynosi
   co najmniej 1 piksel, więc prawdziwa jednopikselowa kropka małego fontu
@@ -444,7 +457,7 @@ faktura dzieliła prawdziwą laskę na drobne fragmenty — pierwszy z nich
 nie był jej pełną grubością.
 
 Obie ścieżki korzystają teraz ze wspólnego `stroke_geometry()` w
-`tools/font_fixer/fix_polish_fonts.py`:
+`tools/ogonekfix/fix_polish_fonts.py`:
 
 - pomiar pełnej laski na trzech pobliskich wysokościach;
 - łączenie drobnych ubytków faktury do `0.015 em` i odrzucanie odległych

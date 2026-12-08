@@ -7,7 +7,7 @@ pillow
 numpy
 scipy          # Unreal: fonty offline (pole odleglosci)
 
-# tylko Unity (tools/font_fixer/unity/fix_tmp_polish_fonts.py)
+# tylko Unity (tools/ogonekfix/unity/fix_tmp_polish_fonts.py)
 UnityPy
 TypeTreeGeneratorAPI
 freetype-py

@@ -551,7 +551,7 @@ def fix_addressables(data_dir):
     `fix_addressables_crc` zostawia po sobie catalog.json.bak - kasujemy go."""
     import pathlib
 
-    # <repo>/tools/font_fixer/unity/patch_fixed_fonts.py -> <repo>/unity_tools
+    # <repo>/tools/ogonekfix/unity/patch_fixed_fonts.py -> <repo>/unity_tools
     # (w paczce zrodlowej ten sam uklad pod src/)
     unity_tools = os.path.join(pathlib.Path(os.path.abspath(__file__)).parents[3],
                                "unity_tools")
@@ -1023,6 +1023,91 @@ def embed_streamed_image(tex, tex_tree):
     return True
 
 
+#: Ile nowych liter (rozmiaru typowej litery fontu) ma sie zmiescic w PIERWSZYM
+#: atlasie dynamicznego TMP: 18 polskich + zapas na inne znaki tekstu.
+ATLAS_ROOM_GLYPHS = 32
+ATLAS_MAX_SIZE = 4096
+
+
+def _atlas_room(free_rects, need):
+    w, h = need
+    return sum((r["m_Width"] // w) * (r["m_Height"] // h) for r in free_rects)
+
+
+def grow_dynamic_atlas(font_obj, tree, tex, tex_tree):
+    """Powieksza (x2) pierwszy atlas dynamicznego TMP, gdy brak w nim miejsca
+    na nowe litery. Wypieczone glify zostaja na swoich miejscach (lewy dolny
+    rog), nowa przestrzen trafia do `m_FreeGlyphRects`.
+
+    Dlaczego nie wystarczy `m_IsMultiAtlasTexturesEnabled`: Ghost Town (Quest)
+    mial atlasy wypelnione w 92-95 %, polskie litery trafialy do DRUGIEGO
+    atlasu i w czesci napisow znikaly (ta sama litera w jednym tekscie
+    widoczna, w innym nie) - glify z dodatkowego atlasu rysuje osobny
+    submesh z innym materialem. Litery w pierwszym atlasie dzialaja zawsze.
+
+    Wymaga osadzonych pikseli Alpha8 bez mipmap. Zmienia `tree` i `tex_tree`
+    w miejscu; zwraca liste materialow do zapisu albo None (bez zmian)."""
+    need = _glyph_need(tree)
+    if not need or tex_tree.get("m_TextureFormat") != 1 or tex_tree.get("m_MipCount", 1) != 1:
+        return None
+    width, height = tree["m_AtlasWidth"], tree["m_AtlasHeight"]
+    if (tex_tree.get("m_Width"), tex_tree.get("m_Height")) != (width, height):
+        return None
+    data = bytes(tex_tree.get("image data") or b"")
+    if len(data) != width * height:
+        return None
+    border = 0 if tree.get("m_AtlasRenderMode", 0) & 0x10 else 1
+    free = list(tree.get("m_FreeGlyphRects") or [])
+    new_w, new_h = width, height
+    while _atlas_room(free, need) < ATLAS_ROOM_GLYPHS:
+        if max(new_w, new_h) * 2 > ATLAS_MAX_SIZE:
+            break
+        # Na przemian szerokosc i wysokosc: 1024x1024 -> 2048x1024 -> 2048x2048.
+        if new_w <= new_h:
+            free.append({"m_X": new_w, "m_Y": 0,
+                         "m_Width": new_w - border, "m_Height": new_h - border})
+            new_w *= 2
+        else:
+            free.append({"m_X": 0, "m_Y": new_h,
+                         "m_Width": new_w - border, "m_Height": new_h - border})
+            new_h *= 2
+    if (new_w, new_h) == (width, height):
+        return None
+    # Alpha8, wiersze od dolu: stary atlas zostaje w lewym dolnym rogu.
+    grown = bytearray(new_w * new_h)
+    for row in range(height):
+        grown[row * new_w:row * new_w + width] = data[row * width:(row + 1) * width]
+    tex_tree["m_Width"], tex_tree["m_Height"] = new_w, new_h
+    tex_tree["image data"] = bytes(grown)
+    tex_tree["m_CompleteImageSize"] = len(grown)
+    tree["m_AtlasWidth"], tree["m_AtlasHeight"] = new_w, new_h
+    tree["m_FreeGlyphRects"] = free
+    # Materialy rysujace z tego atlasu (preset-y fontu tez) dostaja nowy rozmiar.
+    materials = []
+    for obj in tex.assets_file.objects.values():
+        if obj.type.name != "Material":
+            continue
+        try:
+            mat = obj.read_typetree()
+        except Exception:
+            continue
+        props = mat.get("m_SavedProperties", {})
+        main = next((v.get("m_Texture") for n, v in props.get("m_TexEnvs", [])
+                     if n == "_MainTex"), None) or {}
+        if main.get("m_FileID") or main.get("m_PathID") != tex.path_id:
+            continue
+        floats = props.get("m_Floats", [])
+        for i, (name, _) in enumerate(floats):
+            if name == "_TextureWidth":
+                floats[i] = (name, float(new_w))
+            elif name == "_TextureHeight":
+                floats[i] = (name, float(new_h))
+        materials.append((obj, mat))
+    print(f"  atlas {object_name(tex)!r}: {width}x{height} -> {new_w}x{new_h}"
+          f" (miejsce na {_atlas_room(free, need)} liter)")
+    return materials
+
+
 def enable_dynamic_atlas_updates(font_obj, tree):
     """Czytelne atlasy + `m_IsMultiAtlasTexturesEnabled` w dynamicznym TMP.
 
@@ -1031,17 +1116,27 @@ def enable_dynamic_atlas_updates(font_obj, tree):
     if tree.get("m_AtlasPopulationMode") != 1:
         return []
     changed = []
-    for pointer in tree.get("m_AtlasTextures") or []:
+    tree_dirty = False
+    for index, pointer in enumerate(tree.get("m_AtlasTextures") or []):
         tex = _deref_tree_ptr(font_obj, pointer, "Texture2D")
         tex_tree = tex.read_typetree()
         readable = bool(tex_tree.get("m_IsReadable"))
         tex_tree["m_IsReadable"] = True
         # Takze juz czytelny atlas z pikselami w .resS (starszy instalator).
-        if embed_streamed_image(tex, tex_tree) or not readable:
+        dirty = embed_streamed_image(tex, tex_tree) or not readable
+        materials = grow_dynamic_atlas(font_obj, tree, tex, tex_tree) if index == 0 else None
+        if materials is not None:
+            dirty = tree_dirty = True
+            for mat_obj, mat_tree in materials:
+                mat_obj.save_typetree(mat_tree)
+                changed.append(mat_obj)
+        if dirty:
             tex.save_typetree(tex_tree)
             changed.append(tex)
     if "m_IsMultiAtlasTexturesEnabled" in tree and not tree["m_IsMultiAtlasTexturesEnabled"]:
         tree["m_IsMultiAtlasTexturesEnabled"] = True
+        tree_dirty = True
+    if tree_dirty:
         font_obj.save_typetree(tree)
         changed.append(font_obj)
     return changed
@@ -1252,7 +1347,7 @@ def install_bitmap(gf, meta, png_path):
 
 
 # ---------------------------------------------------------------------------
-# Wspolny silnik dla instalatorow (tools/font_fixer/unity/instalator/ i innych)
+# Wspolny silnik dla instalatorow (tools/ogonekfix/unity/instalator/ i innych)
 # ---------------------------------------------------------------------------
 
 import re

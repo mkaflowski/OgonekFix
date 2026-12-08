@@ -3,7 +3,7 @@ from PyInstaller.utils.hooks import collect_all, collect_data_files
 
 datas = []
 binaries = []
-# fix_polish_fonts (font_fixer) i render_text_sample sa importowane po nazwie
+# fix_polish_fonts (ogonekfix) i render_text_sample sa importowane po nazwie
 # przez sys.path / leniwie w funkcji - statyczna analiza ich nie widzi
 hiddenimports = ['fix_polish_fonts', 'render_text_sample', 'generate_tmp_sdf']
 

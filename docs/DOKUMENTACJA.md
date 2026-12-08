@@ -1,4 +1,4 @@
-# font_fixer — polskie znaki w fontach gier (Unity / Unreal)
+# OgonekFix — polskie znaki w fontach gier (Unity / Unreal / GameMaker)
 
 Jedno wejście dla obu silników: podajesz katalog gry, narzędzie rozpoznaje silnik
 i odpala właściwy skrypt. Brakujące litery (`ą ć ę ł ń ó ś ź ż` + wielkie) są
@@ -71,7 +71,7 @@ Skąd wziąć programy: [repak](https://github.com/trumank/repak/releases),
 ## Co jest w folderze, a czego nie ma
 
 ```
-tools/font_fixer/
+tools/ogonekfix/
   napraw_fonty.bat / .sh        uruchamiacze
   fix_game_fonts.py             wykrywanie silnika + przekazanie dalej
   config.json, ff_config.py     ścieżki
@@ -103,7 +103,7 @@ Poza nim zostają:
   eksport i zwykły patch działają, a instalator ostrzega, że nie przeliczy `catalog.json`).
 
 Układ katalogu musi zostać taki, jak w repo — `patch_fixed_fonts.py` liczy ścieżkę do
-`unity_tools/` od własnego położenia (`tools/font_fixer/unity/` → korzeń repo).
+`unity_tools/` od własnego położenia (`tools/ogonekfix/unity/` → korzeń repo).
 
 ## Co robi każdy silnik
 

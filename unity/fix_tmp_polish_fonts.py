@@ -13,10 +13,10 @@ znakow:
        - uzycie mimo brakow / pominiecie,
    3a. brakujace polskie litery sklada z WLASNYCH glifow fontu; zakres tego
       skladania wybiera sie na poczatku (pytanie o tryb dorabiania):
-        [1] WSZYSTKIE (domyslnie, jak font_fixer/fix_polish_fonts.py): kreska
+        [1] WSZYSTKIE (domyslnie, jak ogonekfix/fix_polish_fonts.py): kreska
             i kropka sa WYCIETE z fontu (akcent = roznica 'ó' i 'o', kropka =
             gorka z 'i'), a ogonek (ą ę) i przekreslenie (ł) sa DORYSOWANE
-            geometrycznie w tych samych proporcjach co font_fixer, tylko na
+            geometrycznie w tych samych proporcjach co ogonekfix, tylko na
             pikselach atlasu zamiast na konturach - font fallback jest wtedy
             potrzebny tylko na resztki,
         [2] TYLKO kreska i kropka (ć ń ó ś ź ż) - ą ę ł ida z fontu FALLBACK,
@@ -135,23 +135,23 @@ import unitypy_format23  # noqa: E402
 unitypy_format23.enable()
 import system_fonts  # noqa: E402  (ten sam font zainstalowany w systemie)
 
-# font_fixer/fix_polish_fonts.py umie DOROBIC polska litere w samym foncie
+# ogonekfix/fix_polish_fonts.py umie DOROBIC polska litere w samym foncie
 # (litera bazowa + akcent wyciety z innego glifu tego samego kroju, a ogonek
 # i przekreslenie narysowane od zera) zamiast renderowac znak calkowicie obcy
 # krojowo z fallbacku. Bierzemy z niego zarowno gotowe fix_font (dla plikow
 # TTF: fonty dynamiczne i fallback), jak i same stale proporcje ogonka/belki,
 # ktore odtwarzamy na pikselach atlasu - patrz SYNTH_FULL nizej.
-# font_fixer siedzi w tools/ (dawniej w korzeniu repo). Bez niego po cichu
+# ogonekfix siedzi w tools/ (dawniej w korzeniu repo). Bez niego po cichu
 # znika cale skladanie liter z wlasnych glifow atlasu - zostaje tylko fallback
 # i transliteracja - wiec szukamy w obu miejscach i glosno mowimy, gdy go brak.
-# fix_polish_fonts.py lezy poziom wyzej (tools/font_fixer/), to ten sam silnik
+# fix_polish_fonts.py lezy poziom wyzej (tools/ogonekfix/), to ten sam silnik
 # kroju, ktorego uzywa narzedzie dla Unreala
 _FONT_FIXER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 try:
     sys.path.insert(0, _FONT_FIXER_DIR)
     import fix_polish_fonts as accent_composer  # noqa: E402
 except ImportError as _e:
-    print(f"! nie udalo sie zaimportowac font_fixer/fix_polish_fonts.py ({_e}) -"
+    print(f"! nie udalo sie zaimportowac ogonekfix/fix_polish_fonts.py ({_e}) -"
           f" dorabianie liter z wlasnych glifow fontu bedzie niedostepne")
     accent_composer = None
 
@@ -225,7 +225,7 @@ def ask_synth_mode():
     """Pytanie o zakres dorabiania liter z wlasnych glifow fontu."""
     global SYNTH_FULL
     if accent_composer is None:
-        print("\n! brak modulu font_fixer/fix_polish_fonts.py - dorabianie liter"
+        print("\n! brak modulu ogonekfix/fix_polish_fonts.py - dorabianie liter"
               " z wlasnych glifow bedzie niedostepne")
         SYNTH_FULL = False
         return
@@ -237,7 +237,7 @@ def ask_synth_mode():
     print("\nDorabianie brakujacych polskich liter z WLASNYCH glifow fontu:")
     print("  [1] WSZYSTKIE (ą ć ę ł ń ó ś ź ż) - kreska i kropka wyciete z fontu,"
           " ogonek i")
-    print("      przekreslenie dorysowane geometrycznie (jak font_fixer);"
+    print("      przekreslenie dorysowane geometrycznie (jak ogonekfix);"
           " fallback tylko na resztki")
     print("  [2] TYLKO kreska i kropka (ć ń ó ś ź ż) - ą ę ł biora sie"
           " z fontu FALLBACK")
@@ -1814,7 +1814,7 @@ def add_real_glyphs_from_ttf(ttf_bytes, missing, chars, glyphs, point_size, padd
 
 
 def compose_missing_accents(fallback_ttf):
-    """Uzupelnia braki w samym foncie FALLBACK technika font_fixer/fix_polish_fonts.py
+    """Uzupelnia braki w samym foncie FALLBACK technika ogonekfix/fix_polish_fonts.py
     (litera bazowa + akcent wyciety z innego glifu TEGO fontu), zeby nie renderowac
     znaku calkowicie obcego krojowo. Zakres zalezy od trybu:
       SYNTH_FULL - wszystkie polskie litery (ogonek rysowany krzywa Beziera,
@@ -1864,7 +1864,7 @@ def compose_missing_accents(fallback_ttf):
 # Kreske nad ć ń ś ź (i kropke nad ż) da sie wziac z kroju, ktory juz jest w
 # atlasie: roznica miedzy 'ó' i 'o' to dokladnie kreska TEGO fontu, wiec zlozona
 # litera nie odstaje niczym od sasiednich. To ta sama technika, co w
-# font_fixer/fix_polish_fonts.py, tyle ze na pikselach zamiast na konturach.
+# ogonekfix/fix_polish_fonts.py, tyle ze na pikselach zamiast na konturach.
 #
 # Pole SDF sklada sie idealnie przez maksimum: dla sumy dwoch ksztaltow wartosc
 # w pikselu to zawsze ta z blizszego z nich. Ta sama wlasnosc dziala w druga
@@ -2204,7 +2204,7 @@ def _compose_with_mark(g_base, mark, padding):
 # litery "w innym rozmiarze" (w monospace natychmiast - "WYJDŹ" w VCR OSD Mono).
 #
 # Dlatego wszystkie cztery rodzaje rysujemy od zera, tymi samymi proporcjami,
-# ktorymi font_fixer/fix_polish_fonts.py rysuje je na konturach (make_ogonek /
+# ktorymi ogonekfix/fix_polish_fonts.py rysuje je na konturach (make_ogonek /
 # make_stroke / make_acute / make_dot). Tutaj mamy tylko gotowe pola z atlasu,
 # wiec te SAME stale (OGONEK_*, ACUTE_*, DOT_SYNTH_*) odtwarzamy w pikselach.
 #
@@ -2263,7 +2263,7 @@ def _pixel_stem_width(g):
         return 0.0
     top, bottom = int(rows[0]), int(rows[-1])
     runs = []
-    for frac in (0.30, 0.45, 0.60):     # liczone od DOLU litery, jak w font_fixer
+    for frac in (0.30, 0.45, 0.60):     # liczone od DOLU litery, jak w ogonekfix
         r = int(round(bottom - (bottom - top) * frac))
         runs += _ink_runs(ink[r])
     if not runs:
@@ -2367,7 +2367,7 @@ def _stroke_circles(g, em_px, upper):
 
 
 def _slanted_bar_circles(cx, cy, hx, rise, half_v, steps=12):
-    """Ukosna belka o grubosci odkladanej PIONOWO (jak font_fixer.make_stroke /
+    """Ukosna belka o grubosci odkladanej PIONOWO (jak ogonekfix.make_stroke /
     make_acute) jako lancuch okregow. Promien jest prostopadly do belki, wiec
     polgrubosc pionowa skalujemy cosinusem nachylenia."""
     radius = max(half_v * hx / (hx * hx + rise * rise) ** 0.5, 0.6)
@@ -2482,7 +2482,7 @@ def _synth_mark_glyph(kind, g_base, upper, padding, em_px, sdf_mode, mono,
 
 
 def _estimate_em_px(point_size, xheight):
-    """Kwadrat firmowy (em) w pikselach - font_fixer liczy wszystkie proporcje
+    """Kwadrat firmowy (em) w pikselach - ogonekfix liczy wszystkie proporcje
     w jednostkach em, wiec trzeba je przelozyc na piksele atlasu. Normalnie to
     wprost pointSize; gdy pole w foncie klamie (stary TMP, przeskalowany atlas),
     zgadujemy z x-height (~0.5 em)."""
@@ -2497,7 +2497,7 @@ def compose_marks_from_glyphs(chars, glyphs, missing, padding, point_size=None,
     """Sklada brakujace polskie litery z glifow, ktore font JUZ ma: litera
     bazowa + akcent wyciety z innej jego litery (kreska z 'ó', kropka z 'i'),
     a gdy nie ma z czego wyciac - litera bazowa + znak DORYSOWANY geometrycznie
-    (jak font_fixer/fix_polish_fonts.py). Kreska i kropka rysuja sie zawsze,
+    (jak ogonekfix/fix_polish_fonts.py). Kreska i kropka rysuja sie zawsze,
     ogonek i przekreslenie tylko w trybie SYNTH_FULL.
 
     Dziala tak samo na glifach wycietych z atlasu, jak i na swiezo
@@ -3250,7 +3250,7 @@ def rebuild_font_asset_from_atlas(gf, font_info, tree, tmp_obj, mat_index,
         if AUTO_SYNTH:
             fallback_ttf, _fb_desc = auto_fallback([chr(c) for c in missing])
         else:
-            why = ("brak modulu font_fixer - skladanie z wlasnych glifow wylaczone"
+            why = ("brak modulu ogonekfix - skladanie z wlasnych glifow wylaczone"
                    if accent_composer is None else
                    "nie da sie zlozyc z wlasnych glifow atlasu")
             print(f"  {why}: {''.join(chr(c) for c in missing)}")
@@ -3310,7 +3310,7 @@ def rebuild_font_asset_from_atlas(gf, font_info, tree, tmp_obj, mat_index,
 # w runtime, ale WYLACZNIE z tego, co jest w jego zrodlowym TTF
 # (m_SourceFontFile). Naprawa musi wiec trafic do konturow fontu, nie do
 # atlasu: albo dorabiamy brakujace litery wprost w TTF (technika z
-# font_fixer/fix_polish_fonts.py), albo wklejamy je z innego fontu, albo
+# ogonekfix/fix_polish_fonts.py), albo wklejamy je z innego fontu, albo
 # podmieniamy caly plik.
 # ---------------------------------------------------------------------------
 
@@ -3380,10 +3380,10 @@ def _finalize_added_glyphs(font, ymax, ymin):
 
 
 # open_faces / save_faces / merge_reports i sama naprawa bajtow TTF siedza w
-# tools/font_fixer/fix_polish_fonts.py - wspolne z narzedziem dla Unreala
-# (tools/font_fixer/unreal/fix_unreal_polish_fonts.py).
+# tools/ogonekfix/fix_polish_fonts.py - wspolne z narzedziem dla Unreala
+# (tools/ogonekfix/unreal/fix_unreal_polish_fonts.py).
 def _no_composer(*_a, **_k):
-    raise RuntimeError("brak modulu font_fixer/fix_polish_fonts.py")
+    raise RuntimeError("brak modulu ogonekfix/fix_polish_fonts.py")
 
 
 open_faces = getattr(accent_composer, "open_faces", _no_composer)
@@ -3484,7 +3484,7 @@ def graft_chars_from_fallback(ttf_bytes, chars, fb_bytes):
 
 def fix_polish_in_ttf(ttf_bytes, missing, add_accents=True, acute_only=None):
     """Dorabia brakujace polskie znaki wprost w pliku TTF - ta sama technika co
-    font_fixer/fix_polish_fonts.py.
+    ogonekfix/fix_polish_fonts.py.
 
     acute_only=None bierze zakres z globalnego trybu (SYNTH_FULL):
       tryb "wszystkie" (domyslny) = full_set fix_polish_fonts, czyli takze
@@ -3503,7 +3503,7 @@ def fix_polish_in_ttf(ttf_bytes, missing, add_accents=True, acute_only=None):
     przy bledzie (None, None).
     """
     if accent_composer is None:
-        print("  ! brak modulu font_fixer/fix_polish_fonts.py - nie moge dorabiac glifow")
+        print("  ! brak modulu ogonekfix/fix_polish_fonts.py - nie moge dorabiac glifow")
         return None, None
     if acute_only is None:
         acute_only = not SYNTH_FULL
@@ -3560,7 +3560,7 @@ def fix_dynamic_font_ttf(gf, ttf_fonts, ttf, label, missing):
                 print("    [1] DOROB WSZYSTKIE brakujace litery w foncie: kreska"
                       " i kropka z wlasnych")
                 print(f"        glifow, ogonek i przekreslenie dorysowane"
-                      f" (jak font_fixer){suffix}")
+                      f" (jak ogonekfix){suffix}")
             else:
                 print(f"    [1] DOROB kreske (ć ń ó ś ź) z wlasnych glifow fontu,"
                       f" a ą ę ł ż wez z fontu FALLBACK{suffix}")

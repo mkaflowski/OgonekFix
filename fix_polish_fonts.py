@@ -1358,7 +1358,7 @@ def fix_font(font, cmap, missing, add_accents=True, full_set=True):
 
 # ------------------------------------------------- naprawa na bajtach pliku
 # Wspolne wejscie dla narzedzi silnikowych (Unity: fix_tmp_polish_fonts.py,
-# Unreal: tools/font_fixer/unreal/fix_unreal_polish_fonts.py). Kazde z nich wyciaga font
+# Unreal: tools/ogonekfix/unreal/fix_unreal_polish_fonts.py). Kazde z nich wyciaga font
 # ze swojego opakowania (TMP/Font asset, .ufont) i oddaje tu czyste bajty
 # TTF/OTF/TTC - sama naprawa kroju jest w jednym miejscu.
 

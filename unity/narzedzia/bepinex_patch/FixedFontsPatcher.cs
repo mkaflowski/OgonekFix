@@ -171,7 +171,7 @@ namespace FixedFontsPatcher
 
             // 2. Character/Glyph table - z m_CharacterTable/m_GlyphTable w
             //    tmp_tree (surowy zrzut UnityPy read_typetree, patrz
-            //    tools/font_fixer/unity/fix_tmp_polish_fonts.py).
+            //    tools/ogonekfix/unity/fix_tmp_polish_fonts.py).
             //    TMP_Glyph/TMP_Character to publiczne klasy w nowszych TMPro
             //    - DOKLADNE nazwy pol/konstruktorow SPRAWDZ w
             //    Il2CppTextMeshPro.dll (moga sie roznic miedzy wersjami TMPro).

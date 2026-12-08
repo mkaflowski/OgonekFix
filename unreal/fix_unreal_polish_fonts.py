@@ -3,9 +3,9 @@
 """
 Polskie znaki w fontach gier na Unreal Engine (4 i 5) - szuka, naprawia, pakuje.
 
-    python tools/font_fixer/unreal/fix_unreal_polish_fonts.py
-    python tools/font_fixer/unreal/fix_unreal_polish_fonts.py "E:\\SteamLibrary\\steamapps\\common\\Gra"
-    python tools/font_fixer/unreal/fix_unreal_polish_fonts.py "E:\\...\\Gra" --auto [--install]
+    python tools/ogonekfix/unreal/fix_unreal_polish_fonts.py
+    python tools/ogonekfix/unreal/fix_unreal_polish_fonts.py "E:\\SteamLibrary\\steamapps\\common\\Gra"
+    python tools/ogonekfix/unreal/fix_unreal_polish_fonts.py "E:\\...\\Gra" --auto [--install]
 
 Co robi:
   1. pyta o katalog gry, znajduje Content/Paks, czyta wersje silnika z exe
@@ -14,8 +14,8 @@ Co robi:
      *.ttf / *.otf / *.ttc; fonty silnika z Engine/ pomija (--include-engine),
   3. rozpoznaje FORME pliku .ufont (patrz nizej) i sprawdza polskie znaki,
   4. dorabia brakujace litery w kroju tego samego fontu - ta sama technika
-     i te same domyslne ustawienia co tools/font_fixer/unity/fix_tmp_polish_fonts.py
-     (silnik: tools/font_fixer/fix_polish_fonts.py),
+     i te same domyslne ustawienia co tools/ogonekfix/unity/fix_tmp_polish_fonts.py
+     (silnik: tools/ogonekfix/fix_polish_fonts.py),
   5. renderuje podglad PNG kazdego naprawionego fontu,
   6. buduje mod <NAZWA>_P.pak z samymi fontami i (na zyczenie) kopiuje go do gry.
 
@@ -66,11 +66,11 @@ REPO_DIR = SCRIPT_DIR.parents[2]
 MODDING_DIR = Path(os.environ.get("UNREAL_MODDING_DIR", r"E:\Programy\UnrealEngineModding"))
 
 sys.path.insert(0, str(SCRIPT_DIR.parent))
-import ff_config  # noqa: E402  (sciezki: tools/font_fixer/config.json)
+import ff_config  # noqa: E402  (sciezki: tools/ogonekfix/config.json)
 try:
     import fix_polish_fonts as composer  # noqa: E402
 except Exception as _e:  # brak fontTools itp.
-    print(f"! nie udalo sie zaimportowac tools/font_fixer/fix_polish_fonts.py ({_e})")
+    print(f"! nie udalo sie zaimportowac tools/ogonekfix/fix_polish_fonts.py ({_e})")
     print("  pip install fonttools skia-pathops")
     sys.exit(1)
 

@@ -68,7 +68,7 @@ W tym szkielecie **dynamic_font_data jest pomijany z ostrzezeniem** - patrz
    per-gra, wiec **plugin trzeba przebudowac dla kazdej gry** (tak samo jak
    `patch_fixed_fonts.py` per-gra generuje typetree z jej `GameAssembly.dll`,
    tylko tu robi to kompilator zamiast robic to w locie).
-4. Skopiuj `fixed_fonts/` (z `tools/font_fixer/unity/fixed_fonts/` albo z folderu
+4. Skopiuj `fixed_fonts/` (z `tools/ogonekfix/unity/fixed_fonts/` albo z folderu
    gry z `game_specific/unity/<gra>/fixed_fonts/`) obok skompilowanego
    `FixedFontsPatcher.dll` w `BepInEx/plugins/`.
 

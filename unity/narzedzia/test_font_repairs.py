@@ -1,6 +1,6 @@
 """Regresje zapisu TTF, zaczepu Ą i limitów pakowania atlasu.
 
-Uruchom: python -m unittest discover -s tools/font_fixer/unity/narzedzia -p test_font_repairs.py
+Uruchom: python -m unittest discover -s tools/ogonekfix/unity/narzedzia -p test_font_repairs.py
 """
 import copy
 import io

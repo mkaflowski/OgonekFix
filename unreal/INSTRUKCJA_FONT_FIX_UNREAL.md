@@ -1,21 +1,21 @@
 # Unreal Engine: polskie znaki w fontach (`fix_unreal_polish_fonts.py`)
 
-Wspólne wejście dla obu silników: dwuklik `tools/font_fixer/napraw_fonty.bat`
-(Linux: `sh napraw_fonty.sh`) albo `python tools/font_fixer/fix_game_fonts.py`
+Część Unreal aplikacji **OgonekFix** (`tools/ogonekfix/`). Wspólne wejście dla wszystkich silników: dwuklik `tools/ogonekfix/napraw_fonty.bat`
+(Linux: `sh napraw_fonty.sh`) albo `python tools/ogonekfix/fix_game_fonts.py`
 — pyta o katalog gry, rozpoznaje Unity/Unreal i odpala właściwe narzędzie
 (argumenty przekazuje dalej, `--unity` / `--unreal` wymusza silnik).
 
-Odpowiednik `tools/font_fixer/unity/fix_tmp_polish_fonts.py` dla Unreala 4 i 5.
+Odpowiednik `tools/ogonekfix/unity/fix_tmp_polish_fonts.py` dla Unreala 4 i 5.
 Szuka fontów w pakach gry, dorabia brakujące polskie litery **w kroju tego samego
-fontu** (silnik: `tools/font_fixer/fix_polish_fonts.py`, te same domyślne
+fontu** (silnik: `tools/ogonekfix/fix_polish_fonts.py`, te same domyślne
 ustawienia) i buduje mod `FONTY_PL_P.pak`.
 
 ```
-python tools/font_fixer/unreal/fix_unreal_polish_fonts.py
-python tools/font_fixer/unreal/fix_unreal_polish_fonts.py "E:\SteamLibrary\steamapps\common\Gra"
-python tools/font_fixer/unreal/fix_unreal_polish_fonts.py "E:\...\Gra" --auto            # bez pytań, gra nietknięta
-python tools/font_fixer/unreal/fix_unreal_polish_fonts.py "E:\...\Gra" --auto --install  # + kopia paka do gry
-python tools/font_fixer/unreal/fix_unreal_polish_fonts.py "E:\...\Gra" --list            # sam raport
+python tools/ogonekfix/unreal/fix_unreal_polish_fonts.py
+python tools/ogonekfix/unreal/fix_unreal_polish_fonts.py "E:\SteamLibrary\steamapps\common\Gra"
+python tools/ogonekfix/unreal/fix_unreal_polish_fonts.py "E:\...\Gra" --auto            # bez pytań, gra nietknięta
+python tools/ogonekfix/unreal/fix_unreal_polish_fonts.py "E:\...\Gra" --auto --install  # + kopia paka do gry
+python tools/ogonekfix/unreal/fix_unreal_polish_fonts.py "E:\...\Gra" --list            # sam raport
 ```
 
 Wymaga `repak.exe` (`E:\Programy\UnrealEngineModding\repak\`, albo w `PATH`;

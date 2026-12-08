@@ -4,10 +4,10 @@
 Luzne pliki fontow (.ttf / .otf / .ttc / .otc) w podanych folderach:
 szuka, sprawdza polskie znaki i dorabia brakujace.
 
-    python tools/font_fixer/loose_fonts.py "E:\\Gry\\Gra"
-    python tools/font_fixer/loose_fonts.py "E:\\Gry\\Gra" "E:\\inne\\fonty" --auto
-    python tools/font_fixer/loose_fonts.py "E:\\Gry\\Gra" --auto --patch
-    python tools/font_fixer/loose_fonts.py "E:\\Gry\\Gra" --list
+    python tools/ogonekfix/loose_fonts.py "E:\\Gry\\Gra"
+    python tools/ogonekfix/loose_fonts.py "E:\\Gry\\Gra" "E:\\inne\\fonty" --auto
+    python tools/ogonekfix/loose_fonts.py "E:\\Gry\\Gra" --auto --patch
+    python tools/ogonekfix/loose_fonts.py "E:\\Gry\\Gra" --list
 
 To uzupelnienie narzedzi silnikowych (Unity / Unreal czytaja fonty tylko ze
 swoich assetow i pakow): fonty lezace w grze jako zwykle pliki - StreamingAssets,

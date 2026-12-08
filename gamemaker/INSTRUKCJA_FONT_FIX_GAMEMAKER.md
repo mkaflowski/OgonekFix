@@ -1,7 +1,7 @@
 # Polskie znaki w grach GameMaker (sprite-fonty)
 
-Wzorzec: UFO 50 (`game_specific/gamemaker/ufo50/`). Narzędzie: `fix_gm_polish_fonts.py`,
-wejście dla człowieka: `tools/font_fixer/napraw_fonty.bat` (rozpoznaje `data.win`).
+Część GameMaker aplikacji **OgonekFix** (`tools/ogonekfix/`). Wzorzec: UFO 50 (`game_specific/gamemaker/ufo50/`). Narzędzie: `fix_gm_polish_fonts.py`,
+wejście dla człowieka: `tools/ogonekfix/napraw_fonty.bat` (rozpoznaje `data.win`).
 
 ## Jak działa font w tych grach
 
@@ -31,8 +31,8 @@ Handwriting) mają w małych literach znaki zastępcze — polskie wersaliki dzi
 ## Użycie
 
 ```
-python tools/font_fixer/fix_game_fonts.py "E:\Gry\UFO 50" --auto --export-dir game_specific/gamemaker/ufo50/fixed_fonts
-python tools/font_fixer/gamemaker/patch_fixed_fonts_gm.py "E:\Gry\UFO 50" --fonts game_specific/gamemaker/ufo50/fixed_fonts [--out KATALOG_TESTOWY]
+python tools/ogonekfix/fix_game_fonts.py "E:\Gry\UFO 50" --auto --export-dir game_specific/gamemaker/ufo50/fixed_fonts
+python tools/ogonekfix/gamemaker/patch_fixed_fonts_gm.py "E:\Gry\UFO 50" --fonts game_specific/gamemaker/ufo50/fixed_fonts [--out KATALOG_TESTOWY]
 ```
 
 `patch_fixed_fonts_gm.install(game_dir, fonts_dir)` jest biblioteką dla instalatorów: sprawdza

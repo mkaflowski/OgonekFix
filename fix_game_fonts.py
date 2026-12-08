@@ -4,16 +4,16 @@
 Polskie znaki w fontach gry - jedno wejscie dla wszystkich silnikow.
 
     napraw_fonty.bat / napraw_fonty.sh          (dwuklik; argumenty ida dalej)
-    python tools/font_fixer/fix_game_fonts.py
-    python tools/font_fixer/fix_game_fonts.py "E:\\SteamLibrary\\steamapps\\common\\Gra"
-    python tools/font_fixer/fix_game_fonts.py "E:\\...\\Gra" --auto [opcje narzedzia silnika]
+    python tools/ogonekfix/fix_game_fonts.py
+    python tools/ogonekfix/fix_game_fonts.py "E:\\SteamLibrary\\steamapps\\common\\Gra"
+    python tools/ogonekfix/fix_game_fonts.py "E:\\...\\Gra" --auto [opcje narzedzia silnika]
 
 Pyta o katalog gry, rozpoznaje silnik i odpala wlasciwe narzedzie, przekazujac
 mu sciezke oraz wszystkie pozostale argumenty bez zmian:
 
-    Unity   -> tools/font_fixer/unity/fix_tmp_polish_fonts.py   (TMP, Font, bitmapowe)
-    Unreal  -> tools/font_fixer/unreal/fix_unreal_polish_fonts.py      (.ufont / .ttf w pakach)
-    GameMaker -> tools/font_fixer/gamemaker/fix_gm_polish_fonts.py     (sprite-fonty w data.win + textures/*.yytex)
+    Unity   -> tools/ogonekfix/unity/fix_tmp_polish_fonts.py   (TMP, Font, bitmapowe)
+    Unreal  -> tools/ogonekfix/unreal/fix_unreal_polish_fonts.py      (.ufont / .ttf w pakach)
+    GameMaker -> tools/ogonekfix/gamemaker/fix_gm_polish_fonts.py     (sprite-fonty w data.win + textures/*.yytex)
 
 Dodatkowo (luzne pliki fontow .ttf/.otf/.ttc lezace w grze albo w innych folderach,
 tool: loose_fonts.py - nie wymaga rozpoznania silnika):
