@@ -13,6 +13,7 @@ którą da się wgrać do gry.
 | --- | --- |
 | **Unity** | `TMP_FontAsset` (statyczne i dynamiczne), zwykłe `Font`, fonty bitmapowe; także gry IL2CPP |
 | **Unreal Engine 4/5** | `.ufont` / `.ttf` / `.otf` w pakach (`.pak`, IoStore) oraz fonty offline (atlas zaszyty w `.uasset`) |
+| **GameMaker** | sprite-fonty w `data.win` + `textures/*.yytex` (polskie litery w miejsce nieużywanych akcentów) |
 | **Luźne pliki** | `.ttf` `.otf` `.ttc` `.otc` w dowolnych folderach - niezależnie od silnika |
 
 ### Unity: prawdziwe glify z fontu zainstalowanego w systemie

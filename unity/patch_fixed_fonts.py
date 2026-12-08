@@ -7,7 +7,14 @@ dziala na gotowych plikach wyeksportowanych trybem EKSPORT:
   fixed_fonts/<nazwa>.json  (typ "static_atlas" + <nazwa>.png,
                              albo "dynamic_font_data" + <nazwa>.ttf,
                              albo "bitmap_font" + <nazwa>.png - asset Font
-                             bez TTF-a: atlas + m_CharacterRects)
+                             bez TTF-a: atlas + m_CharacterRects,
+                             albo "dynamic_atlas" bez plikow - dynamiczny TMP
+                             z polskim TTF, ktoremu trzeba tylko czytelnego
+                             atlasu i wielu atlasow)
+
+Kazdy dynamiczny TMP, ktorego dotyka instalacja, dostaje czytelny atlas
+i m_IsMultiAtlasTexturesEnabled - bez tego gra nie dorysuje nowych liter
+(pelny atlas = litera po cichu zamieniona na odstep).
 
 Nie wymaga FreeType/fontTools - nadaje sie na lekki instalator dla
 uzytkownika koncowego. Wymaga typetree (GameAssembly.dll / Managed z gry).
@@ -25,6 +32,7 @@ Pliki gry sa nadpisywane bez tworzenia kopii zapasowych.
 """
 import json
 import os
+import re
 import sys
 import time
 
@@ -665,6 +673,20 @@ def _deref_tree_ptr(owner, pointer, type_name):
     return obj
 
 
+def _external_name(owner, pointer):
+    """Nazwa serializowanego pliku (np. `CAB-...`), na ktory wskazuje PPtr
+    wzgledem `owner`, bez ladowania go. `None`, gdy nie da sie ustalic."""
+    file_id = pointer.get("m_FileID", 0)
+    af = owner.assets_file
+    if not file_id:
+        return af.name
+    try:
+        path = af.externals[file_id - 1].path
+    except (IndexError, AttributeError):
+        return None
+    return str(path).replace("\\", "/").rstrip("/").split("/")[-1]
+
+
 def _material_main_texture(material_obj):
     """Obiekt Texture2D z `_MainTex` materialu albo None."""
     tree = material_obj.read_typetree()
@@ -739,6 +761,12 @@ def patch_static_materials(gf, meta, font_obj, game_tree):
             try:
                 texture = _deref_tree_ptr(obj, main_tex, "Texture2D")
             except RuntimeError:
+                # material w INNYM bundlu niz atlas: zewnetrzny plik nie jest
+                # zaladowany w tym srodowisku, wiec porownujemy tozsamosc
+                # (nazwa CAB, path_id) zamiast obiektow
+                if (main_tex and main_tex.get("m_PathID") == atlas.path_id
+                        and _external_name(obj, main_tex) == atlas.assets_file.name):
+                    matches.append((obj, tree))
                 continue
             if (texture.assets_file is atlas.assets_file
                     and texture.path_id == atlas.path_id):
@@ -920,6 +948,192 @@ def clear_dynamic_tmp_caches(gf, meta, source_font):
     return changed
 
 
+# --- Dynamiczne TMP: czy gra W OGOLE dorysuje nowe litery -------------------
+#
+# Dynamiczny TMP dopisuje brakujace glify do atlasu w runtime, ale w buildzie
+# potrafia to zablokowac dwie rzeczy (Ghost Town, Quest - ogonki znikaly mimo
+# poprawnego TTF):
+#   1. atlas z `m_IsReadable = 0` - logcat: "Unable to add the requested
+#      character ... Please make the texture ... readable",
+#   2. pelny atlas przy `m_IsMultiAtlasTexturesEnabled = 0` - nowa litera sie
+#      nie miesci w zadnym wolnym prostokacie i TMP PO CICHU (bez logu) wstawia
+#      odstep. Znikaja wtedy tez litery, ktore TTF mial od zawsze (`ł`).
+# Poprawka: czytelny atlas + wiele atlasow (TMP zaklada w locie drugi atlas tej
+# samej wielkosci). Glify juz wypieczone zostaja nietkniete.
+
+def _glyph_need(tree):
+    """(szer., wys.) miejsca na typowa litere: najwieksza litera ASCII + padding."""
+    index_of = {c["m_Unicode"]: c["m_GlyphIndex"] for c in tree.get("m_CharacterTable", [])}
+    rects = {g["m_Index"]: g["m_GlyphRect"] for g in tree.get("m_GlyphTable", [])}
+    letters = [rects[index_of[ord(ch)]] for ch in
+               "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+               if index_of.get(ord(ch)) in rects]
+    if not letters:
+        return None
+    pad = 2 * int(tree.get("m_AtlasPadding") or 0)
+    return (max(r["m_Width"] for r in letters) + pad,
+            max(r["m_Height"] for r in letters) + pad)
+
+
+def dynamic_atlas_issues(font_obj, tree):
+    """Lista powodow, przez ktore dynamiczny TMP nie dorysuje nowych liter
+    (pusta = OK albo font statyczny). Nie zmienia niczego."""
+    if tree.get("m_AtlasPopulationMode") != 1:
+        return []
+    issues = []
+    for pointer in tree.get("m_AtlasTextures") or []:
+        try:
+            tex = _deref_tree_ptr(font_obj, pointer, "Texture2D")
+            tex_tree = tex.read_typetree()
+            if not tex_tree.get("m_IsReadable"):
+                issues.append(f"atlas {object_name(tex)!r} nieczytelny (m_IsReadable=0)")
+            elif (tex_tree.get("m_StreamData") or {}).get("size"):
+                issues.append(f"atlas {object_name(tex)!r} czytelny, ale piksele w .resS"
+                              " (crash na PC)")
+        except Exception:
+            pass
+    if not tree.get("m_IsMultiAtlasTexturesEnabled"):
+        need = _glyph_need(tree)
+        free = tree.get("m_FreeGlyphRects") or []
+        if need and not any(r["m_Width"] >= need[0] and r["m_Height"] >= need[1]
+                            for r in free):
+            biggest = max(free, key=lambda r: r["m_Width"] * r["m_Height"], default=None)
+            have = f"{biggest['m_Width']}x{biggest['m_Height']}" if biggest else "brak"
+            issues.append(f"atlas pelny (litera ~{need[0]}x{need[1]} px, najwiekszy"
+                          f" wolny {have}) i wylaczone wiele atlasow")
+    return issues
+
+
+def embed_streamed_image(tex, tex_tree):
+    """Przenosi piksele tekstury z `.resS` (m_StreamData) do samego obiektu.
+
+    Czytelny (`m_IsReadable`) atlas z pikselami w `.resS` wywala build PC
+    (Ghost Town, Unity 2022.3.61, D3D11): natywny access violation
+    w UnityPlayer przy pierwszym tekscie, bez wpisu w Player.log. Ten sam atlas
+    z pikselami osadzonymi w pliku dziala. Na Quescie problemu nie bylo, ale
+    osadzenie jest neutralne, wiec robimy je zawsze."""
+    stream = tex_tree.get("m_StreamData") or {}
+    if not stream.get("size") or not stream.get("path"):
+        return False
+    from UnityPy.helpers.ResourceReader import get_resource_data
+    data = get_resource_data(stream["path"], tex.assets_file,
+                             stream["offset"], stream["size"])
+    tex_tree["image data"] = bytes(data)
+    tex_tree["m_StreamData"] = {"offset": 0, "size": 0, "path": ""}
+    return True
+
+
+def enable_dynamic_atlas_updates(font_obj, tree):
+    """Czytelne atlasy + `m_IsMultiAtlasTexturesEnabled` w dynamicznym TMP.
+
+    Zapisuje drzewa obiektow (bez `gf.mark`). Zwraca liste zmienionych obiektow
+    (font TMP i/lub tekstury) - wolajacy oznacza ich pliki jako zmienione."""
+    if tree.get("m_AtlasPopulationMode") != 1:
+        return []
+    changed = []
+    for pointer in tree.get("m_AtlasTextures") or []:
+        tex = _deref_tree_ptr(font_obj, pointer, "Texture2D")
+        tex_tree = tex.read_typetree()
+        readable = bool(tex_tree.get("m_IsReadable"))
+        tex_tree["m_IsReadable"] = True
+        # Takze juz czytelny atlas z pikselami w .resS (starszy instalator).
+        if embed_streamed_image(tex, tex_tree) or not readable:
+            tex.save_typetree(tex_tree)
+            changed.append(tex)
+    if "m_IsMultiAtlasTexturesEnabled" in tree and not tree["m_IsMultiAtlasTexturesEnabled"]:
+        tree["m_IsMultiAtlasTexturesEnabled"] = True
+        font_obj.save_typetree(tree)
+        changed.append(font_obj)
+    return changed
+
+
+# Poczatek danych TMP_FontAsset zaraz po naglowku MonoBehaviour: m_Version
+# ("1.1.0" itp., int32 dlugosci + wyrownanie do 4) i m_SourceFontFileGUID
+# (32 znaki hex). Klasy skryptu nie da sie tanio sprawdzic (MonoScript bywa
+# w innym bundlu), a typetree kazdego MonoBehaviour w IL2CPP jest drogie.
+_TMP_FONT_SIG = re.compile(rb"\x05\x00\x00\x00\d\.\d\.\d\x00\x00\x00\x20\x00\x00\x00[0-9a-f]{32}")
+
+
+def _dynamic_tmps(assets_file, font_ids=None):
+    """[(obj, drzewo)] dynamicznych TMP z `assets_file`.
+
+    `font_ids` = tylko te, ktorych `m_SourceFontFile` wskazuje na Font z tego
+    pliku o podanym path_id (szybki filtr: PPtr FileID 0 + PathID w surowych
+    bajtach); `None` = wszystkie (filtr: sygnatura poczatku TMP_FontAsset).
+    Typetree czytamy tylko dla trafien. Jeden przebieg po pliku."""
+    import struct
+    needles = [struct.pack("<iq", 0, pid) for pid in font_ids or ()]
+    if font_ids is not None and not needles:
+        return []
+    found = []
+    for obj in assets_file.objects.values():
+        if obj.type.name != "MonoBehaviour":
+            continue
+        try:
+            raw = obj.get_raw_data()
+            if needles:
+                if not any(n in raw for n in needles):
+                    continue
+            elif not _TMP_FONT_SIG.search(raw[:1024]):
+                continue
+            tree = obj.read_typetree()
+        except Exception:
+            continue
+        if tree.get("m_AtlasPopulationMode") != 1:
+            continue
+        src = tree.get("m_SourceFontFile") or {}
+        if font_ids is None or (not src.get("m_FileID") and src.get("m_PathID") in font_ids):
+            found.append((obj, tree))
+    return found
+
+
+def dynamic_tmp_fonts_using(source_font):
+    """Dynamiczne TMP z pliku `source_font`, ktore z niego renderuja."""
+    return _dynamic_tmps(source_font.assets_file, {source_font.path_id})
+
+
+def prepare_dynamic_tmp_fonts(env, skip=()):
+    """W calym srodowisku: kazdy dynamiczny TMP (takze ze zrodlowym Font
+    w innym pliku) dostaje czytelny atlas i wiele atlasow. Dla instalatorow,
+    ktore nie maja eksportu `dynamic_atlas` (np. TTF fontu mial juz polskie
+    litery). Zwraca `[(nazwa TMP, [zmienione obiekty])]`; pliki oznacza wolajacy."""
+    out = []
+    for assets_file in {id(o.assets_file): o.assets_file for o in env.objects}.values():
+        for tmp_obj, tree in _dynamic_tmps(assets_file):
+            name = tree.get("m_Name") or ""
+            if any(s in name for s in skip):
+                continue
+            changed = enable_dynamic_atlas_updates(tmp_obj, tree)
+            if changed:
+                out.append((name, changed))
+    return out
+
+
+def _mark_changed(gf, rel, owner, changed):
+    """Oznacz pliki zmienionych obiektow (ten sam plik co `owner` = `rel`)."""
+    for obj in changed:
+        if obj.assets_file is not owner.assets_file:
+            print(f"  ! {object_name(obj)!r} lezy w innym pliku"
+                  f" ({obj.assets_file.name}) - zmiana moze nie zostac zapisana")
+    if changed:
+        gf.mark(rel)
+
+
+def install_dynamic_atlas(gf, meta):
+    """Eksport `dynamic_atlas`: sam TMP (bez nowego TTF) potrzebuje czytelnego
+    atlasu i wielu atlasow, inaczej gra nie dorysuje polskich liter."""
+    print(f"\n=== {meta['label']} (dynamic_atlas) ===")
+    rel = meta["assets_rel"]
+    obj = gf.find(rel, meta.get("name") or meta["label"], "MonoBehaviour",
+                  meta.get("path_id"), meta.get("serialized_name"))
+    tree = obj.read_typetree()
+    if tree.get("m_AtlasPopulationMode") != 1:
+        raise RuntimeError("font TMP nie jest dynamiczny w tej wersji gry")
+    changed = enable_dynamic_atlas_updates(obj, tree)
+    _mark_changed(gf, rel, obj, changed)
+    print("  atlas czytelny, wiele atlasow wlaczone" if changed else "  juz ustawione")
+
+
 def install_dynamic(gf, meta, ttf_path):
     print(f"\n=== {meta['label']} (dynamic_font_data) ===")
     # Instalatory moga podpiac wlasny generator i ominac get_generator().
@@ -954,6 +1168,12 @@ def install_dynamic(gf, meta, ttf_path):
         ftree["m_FontData"] = ttf
         obj.save_typetree(ftree)
         gf.mark(meta["font_assets_rel"])
+    # Nowe litery w TTF nic nie dadza, jesli TMP nie moze ich dopisac do atlasu.
+    for tmp_obj, tree in dynamic_tmp_fonts_using(obj):
+        changed = enable_dynamic_atlas_updates(tmp_obj, tree)
+        _mark_changed(gf, meta["font_assets_rel"], obj, changed)
+        if changed:
+            print(f"TMP {tree.get('m_Name')!r}: atlas czytelny, wiele atlasow wlaczone")
 
 
 def _rects_sha(rects):
@@ -1292,6 +1512,8 @@ def install_fonts(gf, metas, fixed_dir, localize=True):
                                     f"brak pliku {meta.get('ttf_file') or 'TTF'}"))
                     continue
                 install_dynamic(gf, meta, ttf)
+            elif mtype == "dynamic_atlas":
+                install_dynamic_atlas(gf, meta)
             else:
                 results.append((label, False, f"nieznany typ {mtype!r}"))
                 continue

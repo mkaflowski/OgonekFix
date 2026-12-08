@@ -24,6 +24,7 @@ CONFIG_PATH = Path(os.environ.get("FONT_FIXER_CONFIG") or HERE / "config.json")
 DEFAULTS = {
     "unity_tool": "unity/fix_tmp_polish_fonts.py",
     "unreal_tool": "unreal/fix_unreal_polish_fonts.py",
+    "gamemaker_tool": "gamemaker/fix_gm_polish_fonts.py",
     "repak": "",
     "retoc": "",
     "unreal_output_dir": "",
@@ -31,7 +32,7 @@ DEFAULTS = {
     "loose_fonts_out": "",
     "my_fonts_dir": "moje_fonty",
 }
-KINDS = {"unity_tool": "plik", "unreal_tool": "plik", "repak": "program", "retoc": "program",
+KINDS = {"unity_tool": "plik", "unreal_tool": "plik", "gamemaker_tool": "plik", "repak": "program", "retoc": "program",
          "unreal_output_dir": "katalog wyjsciowy", "unity_export_dir": "katalog wyjsciowy",
          "loose_fonts_out": "katalog wyjsciowy", "my_fonts_dir": "katalog wlasnych fontow"}
 

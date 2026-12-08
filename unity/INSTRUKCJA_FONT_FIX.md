@@ -98,7 +98,9 @@ fonty dynamiczne naprawiane są w swoim TTF.
    `polskie OK` / `BRAK polskich` (statyczne — sprawdzana `m_CharacterTable`)
    albo `DYNAMICZNY, polskie w TTF OK` / `DYNAMICZNY, BRAK w TTF: <znaki>`
    (dynamiczne — sprawdzany cmap źródłowego TTF, bo `m_CharacterTable` bywa
-   prawie pusta i nic nie mówi o realnych możliwościach fontu).
+   prawie pusta i nic nie mówi o realnych możliwościach fontu). Dopisek
+   `ATLAS ZABLOKOWANY` znaczy, że gra i tak nie dorysuje nowych liter
+   (nieczytelny albo pełny atlas) — skrypt odblokuje go automatycznie.
 4. Zanim skrypt zapyta, które naprawić, zrzuca podglądy do folderu
    **`font_preview/`** obok skryptu — `NN_<nazwa>.png`, gdzie `NN` to numer
    z listy (statyczne: obecny atlas SDF, dynamiczne: próbka tekstu z ich TTF).
@@ -164,7 +166,9 @@ Krok 1 — na swoim komputerze (wymaga FreeType):
    modyfikowana; naprawione fonty trafiają do folderu **`fixed_fonts/`**
    obok skryptu:
    - `<nazwa>.json` + `<nazwa>.png` — fonty statyczne (typetree TMP + atlas),
-   - `<nazwa>.json` + `<nazwa>.ttf` — fonty dynamiczne (podmiana danych TTF).
+   - `<nazwa>.json` + `<nazwa>.ttf` — fonty dynamiczne (podmiana danych TTF),
+   - `<nazwa>__atlas.json` — dynamiczny TMP z zablokowanym atlasem (czytelność
+     + wiele atlasów, patrz „Polski TTF, a w grze pusty odstęp”).
 4. Obejrzyj wygenerowane `.png` — od razu widać, czy w atlasie są polskie znaki.
 4a. Obejrzyj **`fixed_preview/`** (obok `fixed_fonts/`) — skrypt zapisuje tam
    automatycznie, dla każdego naprawionego fontu, **złożony napis** z polskimi
@@ -339,6 +343,46 @@ pyinstaller --onefile --console --name patch_fixed_fonts ^
 - **Nie oceniaj fontu dynamicznego po `m_CharacterTable`** — trzyma tylko to,
   co gra już kiedyś wyrenderowała, więc bywa prawie pusta. O tym, czy da się
   napisać po polsku, decyduje cmap źródłowego TTF.
+- **Polski TTF, a w grze w miejscu ą ę ś ł pusty odstęp** (Ghost Town, Quest:
+  „Twój post p”, „obs uguje”): dynamiczny TMP nie może dopisać litery do
+  atlasu. Dwie przyczyny, obie w buildzie, nie w TTF:
+  1. atlas z `m_IsReadable = 0` — w logcat/Player.log „Unable to add the
+     requested character ... Please make the texture ... readable”,
+  2. **pełny atlas** przy wyłączonym `m_IsMultiAtlasTexturesEnabled` — żaden
+     wolny prostokąt (`m_FreeGlyphRects`) nie mieści litery z paddingiem
+     (`HelveticaNeueLTStd-MdCn SDF`: największy wolny 59×90 px, litera ~103×124
+     px). TMP wtedy **po cichu** wstawia odstęp, bez żadnego logu. Znikają też
+     litery, które TTF miał od zawsze (`ł`), a `ó` z wypieczonego atlasu działa.
+  Lista fontów pokazuje to jako `DYNAMICZNY, ..., ATLAS ZABLOKOWANY`, a skrypt
+  od razu to naprawia — także wtedy, gdy TTF ma komplet liter: PATCH ustawia
+  czytelny atlas i wiele atlasów (TMP zakłada w locie drugi atlas tej samej
+  wielkości, wypieczone glify zostają), EKSPORT zapisuje
+  `<nazwa>__atlas.json` typu `dynamic_atlas` (bez plików towarzyszących).
+  `patch_fixed_fonts.install_dynamic()` robi to samo z każdym dynamicznym TMP
+  z pliku podmienianego TTF. Instalator bez eksportu `dynamic_atlas` (stary
+  `fixed_fonts/`) może wołać `patch_fixed_fonts.prepare_dynamic_tmp_fonts(env,
+  skip)` — odblokowuje wszystkie dynamiczne TMP w środowisku, także te ze
+  źródłowym `Font` w innym pliku (rozpoznaje je po sygnaturze `m_Version` +
+  GUID na początku danych, bez typetree każdego MonoBehaviour). Biblioteki gier,
+  które same rozdzielają typy z `fixed_fonts/`, muszą obsłużyć `dynamic_atlas`
+  (`patch_fixed_fonts.install_dynamic_atlas`) — część z nich rzuca błąd na
+  nieznanym typie. Statycznych fontów to nie dotyczy (patrz pierwsza uwaga).
+  Sprawdzenie w grze bez dostępu do konsoli: zrzut ekranu (`adb exec-out
+  screencap -p` na Queście) i szukanie odstępów w słowach z ogonkami.
+- **Czytelny atlas MUSI mieć piksele w samym obiekcie, nie w `.resS`.**
+  Ghost Town PC (Unity 2022.3.61, D3D11): samo `m_IsReadable = 1` na atlasie,
+  którego piksele leżą w `.resS` (`m_StreamData.size > 0`), wywala grę przy
+  pierwszym tekście — natywny access violation w `UnityPlayer.dll`, w
+  Player.log tylko „Crash!!!”, nawet z oryginalnym TTF. Na Queście ten sam
+  układ działał. Dlatego `enable_dynamic_atlas_updates()` przy odblokowaniu
+  zawsze przenosi piksele z `.resS` do `image data` (`embed_streamed_image`,
+  przez `UnityPy.helpers.ResourceReader.get_resource_data`) i zeruje
+  `m_StreamData`; robi to także dla atlasu, który był już czytelny (stary
+  instalator). Plik `.assets` rośnie o rozmiar atlasu (1–4 MB). Kto czyta
+  bundle własnym parserem, musi zarejestrować w środowisku UnityPy węzły
+  `.resS` (`env.register_cab`), inaczej osadzanie rzuca `FileNotFoundError`
+  (wzorzec: `ghost_town_lib._NodeRangeReader`, czyta tylko potrzebny zakres).
+  Diagnostyka zgłasza to jako „czytelny, ale piksele w .resS”.
 - **Poprawiony TTF, ale stary kształt liter w grze:** dynamiczny TMP może mieć
   atlas wypieczony w buildzie (Fall of Porcupine: Lets Play, 99/82 zapisane znaki).
   Podmiana `m_FontData` zmienia tylko znaki generowane później. Do metadanych

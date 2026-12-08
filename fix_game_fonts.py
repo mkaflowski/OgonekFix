@@ -13,6 +13,7 @@ mu sciezke oraz wszystkie pozostale argumenty bez zmian:
 
     Unity   -> tools/font_fixer/unity/fix_tmp_polish_fonts.py   (TMP, Font, bitmapowe)
     Unreal  -> tools/font_fixer/unreal/fix_unreal_polish_fonts.py      (.ufont / .ttf w pakach)
+    GameMaker -> tools/font_fixer/gamemaker/fix_gm_polish_fonts.py     (sprite-fonty w data.win + textures/*.yytex)
 
 Dodatkowo (luzne pliki fontow .ttf/.otf/.ttc lezace w grze albo w innych folderach,
 tool: loose_fonts.py - nie wymaga rozpoznania silnika):
@@ -53,10 +54,12 @@ import ff_config  # noqa: E402  (sciezki: config.json obok tego pliku)
 _OLD_TOOLS = {
     "unity": Path(__file__).resolve().parent / "unity" / "fix_tmp_polish_fonts.py",
     "unreal": Path(__file__).resolve().parent / "unreal" / "fix_unreal_polish_fonts.py",
+    "gamemaker": Path(__file__).resolve().parent / "gamemaker" / "fix_gm_polish_fonts.py",
 }
 TOOLS = {"unity": ff_config.path("unity_tool") or _OLD_TOOLS["unity"],
-         "unreal": ff_config.path("unreal_tool") or _OLD_TOOLS["unreal"]}
-LABELS = {"unity": "Unity", "unreal": "Unreal Engine"}
+         "unreal": ff_config.path("unreal_tool") or _OLD_TOOLS["unreal"],
+         "gamemaker": ff_config.path("gamemaker_tool") or _OLD_TOOLS["gamemaker"]}
+LABELS = {"unity": "Unity", "unreal": "Unreal Engine", "gamemaker": "GameMaker"}
 
 
 def check_config() -> int:
@@ -140,7 +143,9 @@ def detect_engine(game_dir: Path) -> tuple[str | None, str]:
         return "unreal", unreal
     if unity and unreal:
         return None, f"znaleziono slady obu silnikow ({unity}; {unreal})"
-    return None, "brak *_Data z plikami Unity i brak Content/Paks z plikami .pak"
+    if (game_dir / "data.win").is_file():
+        return "gamemaker", "data.win"
+    return None, "brak *_Data z plikami Unity, brak Content/Paks z plikami .pak i brak data.win"
 
 
 def pop_flag(argv: list[str], name: str) -> bool:
@@ -210,7 +215,7 @@ def main() -> int:
     if "--check" in argv:
         return check_config()
     engine_arg = None
-    for flag in ("--unity", "--unreal"):
+    for flag in ("--unity", "--unreal", "--gamemaker"):
         if flag in argv:
             argv.remove(flag)
             engine_arg = flag[2:]
@@ -230,7 +235,7 @@ def main() -> int:
     raw = argv.pop(game_idx) if game_idx is not None else ""
 
     print("=" * 66)
-    print("  Polskie znaki w fontach gry - Unity / Unreal Engine / pliki fontow")
+    print("  Polskie znaki w fontach gry - Unity / Unreal / GameMaker / pliki fontow")
     print("=" * 66)
     # sam --files-only z --fonts-dir nie potrzebuje katalogu gry
     game_dir: Path | None = None
@@ -259,16 +264,16 @@ def main() -> int:
         if engine is None:
             print(f"\nNie rozpoznalem silnika: {why}.")
             if auto and not want_files:
-                print("  Wymus silnik flaga --unity albo --unreal, albo uzyj --files-only"
+                print("  Wymus silnik flaga --unity, --unreal albo --gamemaker, albo uzyj --files-only"
                       " (luzne pliki fontow).")
                 return 3
             if auto:
                 print("  Pomijam narzedzie silnikowe - zostaja luzne pliki fontow.")
             else:
-                ans = input(q("  [1] Unity   [2] Unreal   [3] tylko luzne pliki fontow"
+                ans = input(q("  [1] Unity   [2] Unreal   [3] GameMaker   [4] tylko luzne pliki fontow"
                               "   [Enter] rezygnuje: ")).strip()
-                engine = {"1": "unity", "2": "unreal"}.get(ans)
-                if ans == "3":
+                engine = {"1": "unity", "2": "unreal", "3": "gamemaker"}.get(ans)
+                if ans == "4":
                     want_files = ask_extras = True
                 elif engine is None:
                     return 3

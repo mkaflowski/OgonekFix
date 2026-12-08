@@ -4645,6 +4645,62 @@ def parse_args(argv):
     return opts
 
 
+def _patch_tools():
+    """patch_fixed_fonts (ten sam katalog) - leniwie, tylko dla atlasow TMP."""
+    import patch_fixed_fonts
+    return patch_fixed_fonts
+
+
+def dynamic_atlas_issues(d):
+    """Powody, przez ktore dynamiczny TMP nie dorysuje polskich liter w grze
+    (patrz `patch_fixed_fonts.dynamic_atlas_issues`)."""
+    if not d["dynamic"] or d["skip_reason"] or d.get("legacy_tree") or d["tree"].get("_raw_mode"):
+        return []
+    try:
+        return _patch_tools().dynamic_atlas_issues(d["obj"], d["tree"])
+    except Exception as exc:
+        return [f"nie sprawdzono atlasu: {exc}"]
+
+
+def fix_dynamic_atlases(gf, details, export_dir):
+    """Dynamiczny TMP z polskim TTF nadal nie pokaze ogonkow, gdy atlas jest
+    nieczytelny albo pelny bez wielu atlasow (Ghost Town: litery po cichu
+    zamienione na odstep). EKSPORT zapisuje `<font>__atlas.json` typu
+    `dynamic_atlas`, PATCH ustawia flagi od razu. Zwraca liczbe fontow."""
+    todo = [d for d in details if d.get("atlas_issues")]
+    if not todo:
+        return 0
+    print(f"\nAtlasy dynamicznych fontow TMP do odblokowania ({len(todo)}):")
+    done = 0
+    for d in todo:
+        print(f"  {d['name']}: {'; '.join(d['atlas_issues'])}")
+        if export_dir is not None:
+            os.makedirs(export_dir, exist_ok=True)
+            meta = {"type": "dynamic_atlas", "label": d["name"], "name": d["name"],
+                    "assets_rel": os.path.relpath(d["path"], gf.data_dir),
+                    "serialized_name": d.get("serialized_name"),
+                    "path_id": d["path_id"], "issues": d["atlas_issues"]}
+            path = os.path.join(export_dir, export_key(d) + "__atlas.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(meta, f, ensure_ascii=False, indent=1)
+            print(f"    Wyeksportowano: {path}")
+            done += 1
+            continue
+        try:
+            changed = _patch_tools().enable_dynamic_atlas_updates(d["obj"], d["tree"])
+        except Exception as exc:
+            print(f"    ! nie ustawiono: {exc}")
+            continue
+        for obj in changed:
+            if obj.assets_file is not d["obj"].assets_file:
+                print(f"    ! {obj.type.name} w innym pliku ({obj.assets_file.name})")
+        if changed:
+            gf.modified.add(os.path.abspath(d["path"]))
+            done += 1
+            print("    atlas czytelny, wiele atlasow wlaczone")
+    return done
+
+
 def finish_session(gf, export_dir):
     """Wspolne zakonczenie obu sciezek: podglady + eksport albo zapis gry."""
     preview_dir = fixed_preview_dir(export_dir)
@@ -4852,12 +4908,15 @@ def main():
 
     print("Znalezione fonty TMP:")
     for i, d in enumerate(details, 1):
+        d["atlas_issues"] = dynamic_atlas_issues(d)
         if d["skip_reason"]:
             status = "ODSIANY: " + d["skip_reason"]
         elif d["dynamic"]:
             status = (f"DYNAMICZNY, {d['source_error']}" if d["source_error"] else
                       "DYNAMICZNY, polskie w TTF OK" if d["have_pl"]
                        else f"DYNAMICZNY, BRAK w TTF: {d['src_missing']}")
+            if d["atlas_issues"]:
+                status += ", ATLAS ZABLOKOWANY"
         else:
             status = "polskie OK" if d["have_pl"] else "BRAK polskich"
         print(f"  [{i}] {d['name']:45s} {d['chars']:4d} znakow  [{status}]  "
@@ -4873,6 +4932,9 @@ def main():
     print("\nZapisywanie podgladow (jak fonty wygladaja teraz)...")
     dump_font_previews(gf, details)
 
+    # Niezaleznie od TTF: bez odblokowanego atlasu gra i tak nie dorysuje liter.
+    atlases_fixed = fix_dynamic_atlases(gf, details, export_dir)
+
     to_fix = [d for d in details if not d["skip_reason"]
               and (not d["have_pl"] or (opts.replace_chars and not d["dynamic"]))]
     if not to_fix:
@@ -4880,7 +4942,7 @@ def main():
               " polskie znaki.")
         done = fix_other_fonts(gf, ttf_fonts, export_dir, ask_first=True)
         finish_session(gf, export_dir)
-        return 0 if done else 2
+        return 0 if done or atlases_fixed else 2
     ans = ask(f"\nKtore naprawic? (numery po przecinku / Enter = wszystkie wymagajace naprawy [{len(to_fix)}]): ").strip()
     if ans:
         chosen = []
@@ -4899,10 +4961,10 @@ def main():
         # UI Text z brakami
         done = fix_other_fonts(gf, ttf_fonts, export_dir, ask_first=True)
         finish_session(gf, export_dir)
-        return 0 if done else 2
+        return 0 if done or atlases_fixed else 2
 
     failed = []
-    fixed_ok = 0
+    fixed_ok = atlases_fixed
     for d in to_fix:
         print(f"\n=== {green(d['name'])} ({os.path.basename(d['path'])}, path_id {d['path_id']}) ===")
         # Jeden zepsuty font (nierozwiazywalny PPtr, kolizja path_id w bundlu,
