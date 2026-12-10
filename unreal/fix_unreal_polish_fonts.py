@@ -436,9 +436,58 @@ def offline_font_assets(paks_dirs: list[Path], paks: list[Path], aes: str | None
     return dict(sorted(found.items()))
 
 
+RETOC_MAX_UE = (5, 7)        # najnowsza wersja, ktora zna retoc (to-zen --version)
+
+
 def ue_tag(engine: str) -> str:
-    major, minor = engine.split(".")[:2]
+    """Wersja silnika dla retoc; nowszy silnik dostaje najwyzsza znana wersje - zgodnosc
+    plikow zapewniaja wtedy override'y odczytane z kontenera gry (retoc_overrides)."""
+    major, minor = (int(x) for x in engine.split(".")[:2])
+    if (major, minor) > RETOC_MAX_UE:
+        major, minor = RETOC_MAX_UE
     return f"UE{major}_{minor}"
+
+
+def retoc_overrides(paks_dirs, aes: str | None) -> list[str]:
+    """Wersja TOC i naglowka kontenera wprost z kontenera gry (retoc info), zeby nasz
+    kontener mial dokladnie taki format jak gra - niezaleznie od wersji silnika."""
+    for d in paks_dirs:
+        for utoc in sorted(d.glob("*.utoc"), key=lambda q: -q.stat().st_size):
+            if utoc.stem.lower() == "global" or utoc.stem.lower().endswith("_p"):
+                continue
+            p = subprocess.run([str(RETOC)] + (["-a", aes] if aes else []) + ["info", str(utoc)],
+                               capture_output=True)
+            out = p.stdout.decode("utf-8", "replace")
+            toc = re.search(r"^\s*version:\s*(\w+)", out, re.M)
+            hdr = re.search(r"container_header_version:\s*Some\((\w+)\)", out)
+            args = []
+            if toc:
+                args += ["--override-toc-version", toc.group(1)]
+            if hdr:
+                args += ["--override-container-header-version", hdr.group(1)]
+            if args:
+                return args
+    return []
+
+
+def build_companion_container(mod_pak: Path, paks_dirs) -> list[Path]:
+    """<mod>.utoc/.ucas obok paka z fontami = kopie global.utoc/.ucas gry.
+
+    Gra z IoStore NIE montuje paka bez .utoc o tej samej nazwie - .ufont w samym .pak
+    byly ignorowane (Professor Layton NWoS, UE 5.8, test w grze 2026-12-10: zadzialalo
+    dopiero z kopia global.utoc/.ucas pod nazwa moda). Kopia ma format gry z definicji;
+    po aktualizacji gry trzeba przebudowac mod (i tak warto, bo fonty tez moga sie zmienic)."""
+    made = []
+    for ext in (".utoc", ".ucas"):
+        src = next((d / f"global{ext}" for d in paks_dirs if (d / f"global{ext}").is_file()), None)
+        if src is None:
+            raise RuntimeError(f"brak global{ext} w katalogach Paks gry")
+        dst = mod_pak.with_suffix(ext)
+        shutil.copyfile(src, dst)
+        if dst.read_bytes() != src.read_bytes():
+            raise RuntimeError(f"kopia {dst.name} rozni sie od global{ext}")
+        made.append(dst)
+    return made
 
 
 def _common_prefix(a: str, b: str) -> int:
@@ -535,7 +584,7 @@ def fix_offline_fonts(offline: dict[str, Path], entries: list[dict], args, *, io
         for old in out_root.glob(f"{mod}.*"):
             if old.is_file():
                 old.unlink()
-        cmd = [str(RETOC)] + (["-a", aes] if aes else []) + [
+        cmd = [str(RETOC)] + (["-a", aes] if aes else []) + retoc_overrides([main_paks], aes) + [
             "to-zen", "--version", ue_tag(engine), str(staged), str(utoc)]
         p = subprocess.run(cmd, capture_output=True)
         if p.returncode != 0 or not utoc.is_file():
@@ -976,6 +1025,16 @@ def _run() -> int:
         print(f"{RED}Zawartosc paka nie zgadza sie z lista fontow!{RESET}")
         print(f"  brakuje: {sorted(want - packed)}\n  nadmiar: {sorted(packed - want)}")
         return 1
+    companion: list[Path] = []
+    for old in (out_pak.with_suffix(".utoc"), out_pak.with_suffix(".ucas")):
+        if old.is_file():
+            old.unlink()
+    if iostore:
+        try:
+            companion = build_companion_container(out_pak, paks_dirs)
+        except RuntimeError as exc:
+            print(f"{RED}{out_pak.stem}.utoc/.ucas nie powstaly:{RESET} {exc} - sam .pak gra zignoruje.")
+            return 1
     (out_root / "raport.json").write_text(
         json.dumps({"game": game_dir.name, "project": project, "engine": engine,
                     "pak_version": pak_version, "iostore": iostore, "fonts": manifest},
@@ -983,6 +1042,9 @@ def _run() -> int:
 
     print(f"\n{GREEN}Gotowe.{RESET}")
     print(f"  Pak:       {out_pak}  ({out_pak.stat().st_size / 1024:.0f} KB)")
+    if companion:
+        print(f"  Kontener:  {', '.join(q.name for q in companion)}  (kopia global.*; bez niej gra z IoStore"
+              " pomija pak)")
     print(f"  Podglady:  {prev_dir}")
     print(f"  Oryginaly: {orig_dir}")
 
@@ -1009,11 +1071,12 @@ def _run() -> int:
     if install:
         write_atomic(main_paks / mod_file, out_pak.read_bytes())
         print(f"  {GREEN}Zainstalowano:{RESET} {main_paks / mod_file}")
-        if out_sig:
-            write_atomic(main_paks / out_sig.name, out_sig.read_bytes())
-        print("  Usuniecie moda = skasowanie tego pliku" + (" i jego .sig." if out_sig else "."))
+        for q in companion + ([out_sig] if out_sig else []):
+            write_atomic(main_paks / q.name, q.read_bytes())
+            print(f"  {GREEN}Zainstalowano:{RESET} {main_paks / q.name}")
+        print(f"  Usuniecie moda = skasowanie plikow {out_pak.stem}.* z {main_paks}.")
     else:
-        what = f"{mod_file} i {out_sig.name}" if out_sig else mod_file
+        what = ", ".join([mod_file] + [q.name for q in companion] + ([out_sig.name] if out_sig else []))
         print(f"\n  Instalacja: skopiuj {what} do\n    {main_paks}")
     return 1 if (failed or off_failed) else 0
 

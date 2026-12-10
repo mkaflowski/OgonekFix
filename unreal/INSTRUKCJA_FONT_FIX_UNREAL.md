@@ -35,7 +35,8 @@ katalog narzędzi można zmienić zmienną `UNREAL_MODDING_DIR`) oraz
 4. Lista: `polskie OK` / `BRAK polskich` / `pominięty` (CJK, fonty bez łaciny).
 5. Naprawa: Enter = wszystkie fonty z brakami, tryb „wszystkie litery”.
 6. Podgląd PNG każdego naprawionego fontu w `podglad/` — **obejrzyj przed wgraniem**.
-7. `repak pack` → `FONTY_PL_P.pak`, kontrola zawartości, pytanie o kopię do gry
+7. `repak pack` → `FONTY_PL_P.pak`, kontrola zawartości; w grze z IoStore także
+   `FONTY_PL_P.utoc/.ucas` (kopie `global.*`, sekcja niżej). Pytanie o kopię do gry
    (domyślnie **nie**).
 8. Gdy gra ma pliki `.sig`: obok paka powstaje `FONTY_PL_P.sig` — kopia podpisu
    z gry pod nazwą moda (`--no-sig` wyłącza). Pak i `.sig` idą do gry razem.
@@ -56,18 +57,23 @@ bez wyjątku; tabele fontu sięgają do końca pliku, więc **payload to cała r
 pliku**, nie „tyle bajtów, ile mówi licznik”. Przy zapisie font jest dopełniany
 zerami, żeby był kompletny przy obu interpretacjach licznika.
 
-## Dlaczego sam `.pak`, także w UE5 z IoStore
+## Gra z IoStore: `.pak` + kopia `global.utoc/.ucas`
 
-W grach z `.utoc/.ucas` do IoStore trafiają tylko **pakiety** (`.uasset`, `.umap`,
-`.ubulk`). Pliki „nie-assetowe” — `.ufont`, `.locres`, `.ini` — zostają w zwykłym
-`.pak` nawet w UE 5.5 (Crisol: 12 `.ufont` w `CRToiPrototype-Windows.pak`, zero
-w `.utoc`). Mod z fontami to więc **zawsze jeden plik `.pak`**, bez `.utoc/.ucas`
-i bez kopiowania czegokolwiek z `global.*`.
+W grach z `.utoc/.ucas` pliki „nie-assetowe” — `.ufont`, `.locres`, `.ini` — leżą w zwykłym
+`.pak` (Crisol: 12 `.ufont` w `CRToiPrototype-Windows.pak`, zero w `.utoc`). Ale ten `.pak`
+zawsze ma obok siebie `.utoc` o tej samej nazwie — i **gra z IoStore nie montuje paka bez
+`.utoc`**. Sam `FONTY_PL_P.pak` jest po cichu ignorowany: w grze zostają stare fonty,
+a polskie litery to kwadraty (te, które oryginalny krój już miał, np. `ł`, wyświetlają się
+dobrze, co myli przy diagnozie).
 
-Trójka `X_P.pak + X_P.utoc + X_P.ucas` jest potrzebna dopiero wtedy, gdy mod
-podmienia `.uasset` (wtedy `retoc to-zen`): silnik szuka plików `.pak`, a `.utoc`
-montuje tylko jako „towarzysza” paka o tej samej nazwie — stąd pusty pak obok
-kontenera. Fontów to nie dotyczy.
+Dlatego w grze z IoStore skrypt dokłada `FONTY_PL_P.utoc` i `FONTY_PL_P.ucas` = **kopie
+`global.utoc` i `global.ucas` gry** pod nazwą moda. Instaluje się wszystkie trzy pliki.
+Sprawdzone w grze: Professor Layton and the New World of Steam (UE 5.8), 2026-12-10 —
+sam `.pak` nie działał, z kopiami `global.*` działa. Kopia ma format kontenera tej gry, ale
+pochodzi z konkretnej wersji — po aktualizacji gry przebuduj mod.
+
+Wcześniejsza wersja tej instrukcji twierdziła, że sam `.pak` wystarcza. To był wniosek
+z układu plików w grze, nigdy niesprawdzony w działającej grze.
 
 ## Fonty offline (atlas liter w `.uasset`)
 

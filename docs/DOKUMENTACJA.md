@@ -130,7 +130,8 @@ jest commitowana (`.gitignore`), zostaje tylko `WRZUC-TUTAJ-FONTY.txt`.
 
 **Unreal** — czyta paki przez `repak`, wyciąga `*.ufont` / `*.ttf` / `*.otf` (bez
 `Engine/`), obsługuje obie formy `.ufont` (surowy font oraz z 4-bajtowym nagłówkiem),
-buduje `FONTY_PL_P.pak` i — gdy gra ma pliki `.sig` — dokłada kopię podpisu pod nazwą
+buduje `FONTY_PL_P.pak` (w grze z IoStore razem z `FONTY_PL_P.utoc/.ucas` — kopiami
+`global.utoc/.ucas`, bez których gra pomija pak) i — gdy gra ma pliki `.sig` — dokłada kopię podpisu pod nazwą
 moda. Pak trafia do katalogu wyjściowego; do gry kopiuje go dopiero `--install` albo
 odpowiedź „t” na pytanie.
 

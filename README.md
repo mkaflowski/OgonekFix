@@ -121,6 +121,10 @@ python fix_game_fonts.py "E:\Gry\Gra" --files-only --list
 
 - **Eksport (domyślny)** - poprawione kopie trafiają do osobnego katalogu w takim samym układzie
   jak źródło; gra zostaje nietknięta, a pliki kopiujesz na miejsce sam.
+  W grze Unreal z IoStore (`.utoc`/`.ucas` w `Content/Paks`) mod to trzy pliki:
+  `FONTY_PL_P.pak` + `FONTY_PL_P.utoc` + `FONTY_PL_P.ucas` (dwa ostatnie to kopie
+  `global.utoc/.ucas` tej gry) - sam `.pak` gra po cichu pomija. Skopiuj wszystkie trzy
+  albo użyj `--install`.
 - **Patch** - pliki są nadpisywane w miejscu, z kopią zapasową obok.
 
 ### Kody wyjścia
